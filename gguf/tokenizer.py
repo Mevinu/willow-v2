@@ -6,6 +6,10 @@ PRE_TOKENIZER_REGEXES = {
     "qwen2": r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+",
     "qwen35": r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+|\p{N}| ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+",
 }
+PRE_TOKENIZER_REGEXES["qwen4"] = PRE_TOKENIZER_REGEXES["qwen35"]  # Qwen4: Qwen3.5's split, with ignore_merges
+# Pre-tokenizers whose words are looked up whole in the vocabulary before BPE merges them (llama.cpp's
+# ignore_merges; tokenizer.json's "ignore_merges": true)
+IGNORE_MERGES = {"qwen4"}
 CONTROL_TOKEN, USER_DEFINED_TOKEN = 3, 4  # tokenizer.ggml.token_type values
 
 def build_tokenizer(metadata: dict) -> Tokenizer:
@@ -19,7 +23,7 @@ def build_tokenizer(metadata: dict) -> Tokenizer:
 
     tokens = metadata["tokenizer.ggml.tokens"]
     merges = [tuple(m.split(" ", 1)) for m in metadata["tokenizer.ggml.merges"]]
-    tokenizer = Tokenizer(models.BPE({t: i for i, t in enumerate(tokens)}, merges))
+    tokenizer = Tokenizer(models.BPE({t: i for i, t in enumerate(tokens)}, merges, ignore_merges=pre in IGNORE_MERGES))
     tokenizer.normalizer = normalizers.NFC()
     tokenizer.pre_tokenizer = pre_tokenizers.Sequence([
         pre_tokenizers.Split(Regex(PRE_TOKENIZER_REGEXES[pre]), behavior="isolated"),

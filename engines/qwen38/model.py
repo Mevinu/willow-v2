@@ -1,4 +1,4 @@
-"""Qwen3.8-Flash-Next (GGUF architecture qwen4exp; transformers' qwen4_exp). Qwen3.6's layers (Gated DeltaNet,
+"""Qwen3.8-Flash-Next and Qwen4-35B-A3B (GGUF architecture qwen4exp; transformers' qwen4_exp). Qwen3.6's layers (Gated DeltaNet,
 gated full attention, a shared expert plus 10 of 512 routed experts), wired differently:
 
 - The residual stream is hc_count (4) parallel streams, [tokens, 4 * hidden]. Every attention or MoE block reads one
@@ -18,7 +18,7 @@ import time
 import torch
 import torch.nn.functional as F
 
-from engines.base import Engine, GatedDeltaNet, QwenChat
+from engines.base import Engine, GatedDeltaNet, Qwen4Chat, QwenChat
 
 def grouped_rms_norm(x: torch.Tensor, weight: torch.Tensor, groups: int, eps: float) -> torch.Tensor:
     """Zero-centered RMSNorm over each of groups equal slices of the last dim (one per stream), then scaled by
@@ -223,3 +223,8 @@ class Qwen38Engine(GatedDeltaNet, QwenChat, Engine):
         logits = F.linear(h[-1:], self.w("lm_head.weight"))
         self.tick("lm_head", t)
         return logits
+
+class Qwen4Engine(Qwen4Chat, Qwen38Engine):
+    """Qwen4-35B-A3B: Qwen3.8's network (same GGUF architecture, qwen4exp), smaller (40 layers, 8 of 256 routed
+    experts, hidden size 2048), with Qwen4's chat format."""
+    prefetch_top_k = 6  # of the 8 experts it routes to: Qwen3.8's ratio

@@ -151,6 +151,28 @@ inline void deq_Q4_K(device const uchar* row, uint c, thread float* v, threadgro
     for (int l = 0; l < 32; l++) v[l] = scale * float((qs[l] >> shift) & 0xF) - m;
 }
 
+// Q5_K: blocks of 256, 176 bytes: Q4_K's d, dmin and scales, then qh[32] (bit j of qh[l]: the 5th bit of value l
+// of sub-block j), then Q4_K's 4 x 32 bytes of nibbles. Value: d * scale * q - dmin * min
+inline void deq_Q5_K(device const uchar* row, uint c, thread float* v, threadgroup const float* kv) {
+    device const uchar* b = row + (c / 8) * 176;
+    uint j = c % 8;
+    float d = f16_at(b), dmin = f16_at(b + 2);
+    device const uchar* s = b + 4;
+    uint sc, mn;
+    if (j < 4) {
+        sc = s[j] & 63;
+        mn = s[j + 4] & 63;
+    } else {
+        sc = (s[j + 4] & 0xF) | ((s[j - 4] >> 2) & 0x30);
+        mn = (s[j + 4] >> 4) | ((s[j] >> 2) & 0x30);
+    }
+    float scale = d * float(sc), m = dmin * float(mn);
+    device const uchar* qh = b + 16;
+    device const uchar* qs = b + 48 + 32 * (j / 2);
+    uint shift = 4 * (j % 2);
+    for (int l = 0; l < 32; l++) v[l] = scale * float(((qs[l] >> shift) & 0xF) | (((qh[l] >> j) & 1) << 4)) - m;
+}
+
 // Q6_K: blocks of 256, 210 bytes: ql[128] (low 4 bits), qh[64] (high 2 bits), 16 int8 scales (one per 16
 // values), then d. Chunk c is sub-block c % 8: half h = sub / 4 of the block, quarter s = sub % 4 of the half
 inline void deq_Q6_K(device const uchar* row, uint c, thread float* v, threadgroup const float* kv) {
@@ -292,7 +314,7 @@ kernel void gemv_combine_NAME(device bfloat* y [[buffer(0)]], device const uchar
 """
 
 # the types these kernels run
-TYPES = ("Q5_0", "Q8_0", "IQ4_NL", "IQ4_XS", "IQ3_XXS", "IQ3_S", "IQ2_S", "Q2_0", "Q4_K", "Q6_K")
+TYPES = ("Q5_0", "Q8_0", "IQ4_NL", "IQ4_XS", "IQ3_XXS", "IQ3_S", "IQ2_S", "Q2_0", "Q4_K", "Q5_K", "Q6_K")
 
 def _tables() -> str:
     """ggml's lookup tables as Metal constants."""

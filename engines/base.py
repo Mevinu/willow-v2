@@ -806,3 +806,27 @@ class QwenChat:
         """text, then the start of the assistant's reply (an empty think block turns thinking off) -> token ids."""
         text += "<|im_start|>assistant\n" + ("<think>\n" if self.think else "<think>\n\n</think>\n\n")
         return self.tokenizer.encode(text, add_special_tokens=False).ids
+
+class Qwen4Chat(QwenChat):
+    """Qwen4's chat format, as its chat template writes it. Every conversation opens with a system turn that sets
+    the reasoning effort (high with thinking on, off without), followed in the same turn by the system message if
+    there is one (the template puts its tools there). A reply opens with <think>, closed at once when thinking is
+    off, and tool results come back in turns of their own (role tool). The effort is set when the conversation
+    starts: turning thinking on or off mid-chat only changes how the next replies open."""
+
+    def prompt_ids(self, prompt: str) -> list:
+        if self.position:
+            text = "<|im_end|>\n"
+        else:
+            text = f"<|im_start|>system\nReasoning effort is set to {'high' if self.think else 'off'}."
+            text += (f"\n\n{self.system}" if self.system else "") + "<|im_end|>\n"
+        text += f"<|im_start|>user\n{prompt}<|im_end|>\n"
+        return self.encode_turn(text)
+
+    def tool_result_ids(self, results: list) -> list:
+        text = "<|im_end|>\n" + "".join(f"<|im_start|>tool\n{result}\n<|im_end|>\n" for result in results)
+        return self.encode_turn(text)
+
+    def encode_turn(self, text: str) -> list:
+        text += "<|im_start|>assistant\n<think>" + ("" if self.think else "</think>")
+        return self.tokenizer.encode(text, add_special_tokens=False).ids

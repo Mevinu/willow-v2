@@ -145,7 +145,8 @@ def fix_qwen35_tensor(name: str, t: torch.Tensor, cfg: dict) -> torch.Tensor:
 def hf_names(gguf_name: str, prefix: str, cfg: dict, tensors: dict, layer_names: dict = None,
              global_names: dict = None):
     """Maps one llama.cpp tensor to [(Hugging Face name, row slice or None)]; [] for tensors the engine skips.
-    layer_names and global_names default to LAYER_NAMES and GLOBAL_NAMES; a global name mapped to None is skipped."""
+    layer_names and global_names default to LAYER_NAMES and GLOBAL_NAMES; a global name mapped to None is skipped.
+    A layer name can also map to [(Hugging Face name, row slice), ...], for a tensor that is several merged."""
     layer_names = LAYER_NAMES if layer_names is None else layer_names
     global_names = GLOBAL_NAMES if global_names is None else global_names
     if gguf_name == "output.weight":
@@ -175,7 +176,10 @@ def hf_names(gguf_name: str, prefix: str, cfg: dict, tensors: dict, layer_names:
             return [(p + weight_name.removesuffix(".weight") + ".bias", None)]
     if rest not in layer_names:
         raise NotImplementedError(f"Don't know where GGUF tensor {gguf_name} goes")
-    return [(p + layer_names[rest], None)]
+    target = layer_names[rest]
+    if isinstance(target, str):
+        return [(p + target, None)]
+    return [(p + name, rows) for name, rows in target]  # a merged tensor: [(name, row slice)] of its parts
 
 def backbone_converter(backbone: str):
     """For load_weights' convert: "bf16" keeps every tensor as it is; "int8" turns the big 2-D matrices into

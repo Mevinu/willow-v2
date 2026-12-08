@@ -90,8 +90,8 @@ def fuse_gate_up(plan: dict, part_info: dict):
 def compile_pack(gguf_path: str, out_dir: str = None, gpu: bool = None):
     """Copies a GGUF model's expert tensors, still quantized, into experts.pack + manifest.json
     (default: <model>.expert_pack/ next to the .gguf file). gate and up are fused into one gate_up part, and
-    With gpu, every part is copied byte for byte: gguf/metal.py runs Q4_K, Q6_K and Qwen3.8's types (IQ4_XS,
-    IQ3_XXS, IQ2_S, IQ4_NL, Q5_0, Q2_0) as they are. Without it, those are converted to int4 for the CPU kernel
+    With gpu, every part is copied byte for byte: gguf/metal.py runs Q4_K, Q5_K, Q6_K and Qwen3.8's types
+    (IQ4_XS, IQ3_XXS, IQ2_S, IQ4_NL, Q5_0, Q2_0) as they are. Without it, those are converted to int4 for the CPU kernel
     (see quants.PACK_LAYOUTS: Q4_K exactly, the rest requantized); other types are copied byte for byte. gpu stores the int4 parts in the GPU (MPS) kernel's format, so they
     run on the GPU (default: when torch can use MPS)."""
     import torch  # only GGUF packs need it (for the conversions)
