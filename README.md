@@ -9,7 +9,7 @@
 
 Why it's interesting: most "run big models locally" tools need the whole model in memory. willow treats a mixture-of-experts model as what it is, a large library of mostly idle experts, and reads only the ones it needs from disk for each token.
 
-> **Heads up:** this is a vibe-coded proof of concept. It's only been tested on a Mac (M5 MacBook Pro, 16 GB RAM), with two GGUF files (Qwen3.6 and Qwen3.8). I don't know how well it works on Linux or Windows. Expect rough edges, and see [ROADMAP.md](ROADMAP.md) for what's planned next.
+> **Heads up:** this is a vibe-coded proof of concept. It's only been tested on a Mac (M5 MacBook Pro, 16 GB RAM), with three GGUF files (Qwen3.6, Qwen3.8 and Qwen4). I don't know how well it works on Linux or Windows. Expect rough edges, and see [ROADMAP.md](ROADMAP.md) for what's planned next.
 
 **Measured on an M5 MacBook Pro (16 GB):** in `main.py chat` with Qwen3.6-35B-A3B (Q4_K_M), a 893-token reply ran at about 10 tokens/s on average, while Activity Monitor showed roughly 13–14 GB of memory in use.
 
@@ -31,7 +31,9 @@ Everything here is built, tuned and tested against one file:
 
 willow has also been run on [Qwen3.8-Flash-Next](https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF) (`Qwen3.8-Flash-Next-UD-IQ4_XS`, 4 split files), with a 2 GiB expert cache, at about 5 tokens/s (4.7 tokens/s average over a 62-token reply in `main.py chat`, and 5.0 tokens/s average over a 194-token reply). On the same M5 with 16 GB, the Python process used about 8.8 GB, the system had about 15 GB in use, and about 6.9 GB was swapped out. It runs, but the machine is short on memory, so close other apps first.
 
-![Qwen3.8-Flash-Next in willow's terminal chat, at 5 tokens/s](docs/qwen38-chat.png) The design is described in [ROADMAP.md](ROADMAP.md). Other GGUFs of these architectures should work the same way, but those two are the only ones that have actually been run. See [Other models and formats](#other-models-and-formats).
+willow has also been run on Qwen4-35B-A3B (`Qwen4-35B-A3B-Uncensored-AD-IQ4_XS.gguf`), on the same M5 with 16 GB, at about 11 tokens/s in `main.py chat`.
+
+![Qwen3.8-Flash-Next in willow's terminal chat, at 5 tokens/s](docs/qwen38-chat.png) The design is described in [ROADMAP.md](ROADMAP.md). Other GGUFs of these architectures should work the same way, but those three are the only ones that have actually been run. See [Other models and formats](#other-models-and-formats).
 
 ## Quick start
 
@@ -172,10 +174,10 @@ Each run also keeps a **usage table**: how many tokens each expert in each layer
 Tested, but less than the Q4_K_M file above:
 
 - **Qwen3.8-Flash-Next** (`Qwen3.8-Flash-Next-UD-IQ4_XS`, 4 split files), run with `--cache-gb 2`, at about 5 tokens/s. Pass any one of the split files.
+- **Qwen4-35B-A3B** (`qwen4exp`, like Qwen3.8: 40 layers, 8 of 256 experts per token), e.g. `Qwen4-35B-A3B-Uncensored-AD-IQ4_XS.gguf`, at about 11 tokens/s. Its GGUF comes from a newer llama.cpp converter that merges some weights (`attn_qkv_gate`, `ssm_beta_alpha`, `hc_*_down_inject`); the loader splits them apart again. It uses Qwen4's chat format (a reasoning-effort system turn, `tool` turns for tool results), picked by its `qwen4` tokenizer.
 
 These load, but haven't been tested:
 
-- **Qwen4-35B-A3B** (`qwen4exp`, like Qwen3.8: 40 layers, 8 of 256 experts per token), e.g. `Qwen4-35B-A3B-Uncensored-AD-IQ4_XS.gguf`. Its GGUF comes from a newer llama.cpp converter that merges some weights (`attn_qkv_gate`, `ssm_beta_alpha`, `hc_*_down_inject`); the loader splits them apart again. It uses Qwen4's chat format (a reasoning-effort system turn, `tool` turns for tool results), picked by its `qwen4` tokenizer.
 - **Other GGUFs** of the `qwen35moe` or `qwen3moe` (the older Qwen3-MoE) architectures, single or split (pass any one of the split files). Supported quant types: F32, F16, BF16, Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q2_0, IQ4_NL, IQ4_XS, IQ3_XXS, IQ3_S, IQ2_S. In the experts, Q5_0, Q5_K, IQ4_NL, IQ4_XS, IQ3_XXS, IQ3_S, IQ2_S and Q2_0 run as they are on the GPU (see above). Any other type is copied into the pack byte for byte and dequantized as each expert is read, which is slower.
 
 willow only runs GGUF files. The original bf16 safetensors path has been removed; see [ROADMAP.md](ROADMAP.md) for what's coming next.
